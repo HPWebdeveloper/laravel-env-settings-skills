@@ -2,10 +2,19 @@
 name: laravel-env-settings
 description: Typed, environment-aware configuration for Laravel using the hpwebdeveloper/laravel-env-settings package. Covers installing the package, generating and registering settings classes, reading values, and deciding what belongs in .env versus a settings class. Use when a Laravel app needs configuration that varies per environment but is not secret (API URLs, AI model names, timeouts, payment modes, queue names), when .env is bloated with non-secret values, or when creating or editing classes that extend EnvironmentSettings.
 license: MIT
+compatible_agents:
+  - Claude Code
+  - Cursor
+  - Codex
+tags:
+  - laravel
+  - php
+  - config
+  - environment
+  - settings
 metadata:
   author: HPWebdeveloper
   package: hpwebdeveloper/laravel-env-settings
-  tags: laravel, php, config, environment, settings
 ---
 
 # Laravel Env Settings
