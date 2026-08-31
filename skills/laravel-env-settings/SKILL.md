@@ -1,6 +1,6 @@
 ---
 name: laravel-env-settings
-description: Typed, environment-aware configuration for Laravel using the hpwebdeveloper/laravel-env-settings package. Covers installing the package, generating and registering settings classes, reading values, and deciding what belongs in .env versus a settings class. Use when a Laravel app needs configuration that varies per environment but is not secret (API URLs, AI model names, timeouts, payment modes, queue names), when .env is bloated with non-secret values, or when creating or editing classes that extend EnvironmentSettings.
+description: Typed, environment-aware configuration for Laravel using the hpwebdeveloper/laravel-env-settings package. Covers installing the package, generating and registering settings classes, reading values, and deciding what belongs in .env versus a settings class. Use when a Laravel app needs configuration that varies per environment but is not secret (API URLs, AI model names, timeouts, payment modes, queue names), when .env is bloated with non-secret values, or when creating or editing classes that extend EnvironmentSettings or use the #[Environment] or #[Sensitive] attributes.
 license: MIT
 compatible_agents:
   - Claude Code
@@ -91,7 +91,32 @@ app(PaymentSettings::class)->retries;        // container
 public function __construct(private PaymentSettings $payment) {}   // injection
 ```
 
-Resolution: `APP_ENV` → static factory. `local`/`dev`/`develop` → `development()`, `staging`/`stage` → `staging()`, `production`/`prod` → `production()`, `testing`/`test` → `testing()`. Unmapped values use the config's `fallback_environment` (default `development`). Resolution uses `app()->environment()` at runtime, never `env()`, so it is fully `config:cache` safe.
+## Environment resolution
+
+`APP_ENV` picks the static factory, in this order:
+
+1. A method marked `#[Environment]` for the current `APP_ENV`
+2. `environment_map` in the config, falling back to `APP_ENV` itself as a method name
+3. `fallback_environment` (default `development`), then `development()`
+
+Defaults without any attribute: `local`/`dev`/`develop` → `development()`, `staging`/`stage` → `staging()`, `production`/`prod` → `production()`, `testing`/`test` → `testing()`. Resolution uses `app()->environment()` at runtime, never `env()`, so it is fully `config:cache` safe.
+
+### `#[Environment]` (v1.2+)
+
+Declare which environments a factory serves on the method itself, instead of in `environment_map`. The method name no longer has to match the environment, one factory can serve several environments, and the mapping travels with the class:
+
+```php
+use HpWebDeveloper\LaravelEnvSettings\Attributes\Environment;
+
+#[Environment('production', 'prod')]
+#[Environment('demo')]
+public static function production(): static { ... }
+
+#[Environment('qa', 'uat')]
+public static function qualityAssurance(): static { ... }
+```
+
+Repeatable, and names are matched case-sensitively. `development()` and `production()` are still abstract, so both must exist regardless. Classes without the attribute behave exactly as before.
 
 ## Rules
 
@@ -105,6 +130,18 @@ Resolution: `APP_ENV` → static factory. `local`/`dev`/`develop` → `developme
 php artisan env-settings:show                                    # all registered classes, resolved values
 php artisan env-settings:diff "App\Settings\PaymentSettings" development production
 ```
+
+Both commands mask properties marked `#[Sensitive]` (v1.1+), falling back to a name heuristic (`key`, `secret`, `password`, `token`). Prefer the attribute — the heuristic both over-matches (`monkey_api_url`) and under-matches (`passphrase`, `credentials`):
+
+```php
+use HpWebDeveloper\LaravelEnvSettings\Attributes\Sensitive;
+
+public function __construct(
+    #[Sensitive] public string $passphrase,
+) {}
+```
+
+Masking affects console output only — `toArray()` still returns real values. It is not a reason to put a secret in a settings class.
 
 ## Advanced
 

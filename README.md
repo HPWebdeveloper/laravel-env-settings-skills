@@ -8,6 +8,7 @@ Once installed, your agent knows how to:
 - Decide what belongs in `.env` (secrets) vs. a typed settings class (non-secret, environment-varying values)
 - Generate settings classes with `php artisan env-settings:make` and register them
 - Read values via `envSettings()`, the container, or dependency injection
+- Map environments to factories with the `#[Environment]` attribute and mask console output with `#[Sensitive]`
 - Set up per-developer local overrides, compose a root settings object, and test settings
 
 ## Install the skill

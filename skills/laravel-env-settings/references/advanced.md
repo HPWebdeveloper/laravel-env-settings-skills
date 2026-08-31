@@ -59,8 +59,30 @@ $this->app->singleton(PaymentSettings::class, fn () => new PaymentSettings(
 $this->assertSame('live', PaymentSettings::production()->mode);
 ```
 
+## `#[Environment]` details (v1.2+)
+
+- `HpWebDeveloper\LaravelEnvSettings\Attributes\Environment`, targets methods, repeatable.
+- A factory must be **both public and static** to be treated as an environment.
+- Names are matched case-sensitively, as `APP_ENV` is.
+- Declarations closest to the class win; where two methods claim the same environment, the first declared wins.
+- The class hierarchy is walked, so a local override that redeclares a marked factory keeps its mapping. Only the mapping is inherited — the override's own values are still used.
+- Attributes take precedence over `environment_map`, which still applies to any environment a class doesn't declare. Adding attributes to an existing class is backward compatible.
+
+Full resolution order, including overrides:
+
+1. If overrides are enabled and an override class exists, delegate to it
+2. A method marked `#[Environment]` for the current `APP_ENV`
+3. `environment_map[APP_ENV]`, else `APP_ENV` itself as a method name
+4. `fallback_environment`, then `development()`
+
+## `#[Sensitive]` details (v1.1+)
+
+- `HpWebDeveloper\LaravelEnvSettings\Attributes\Sensitive`, targets properties and constructor parameters (use it on the promoted parameter).
+- Masks values in both `env-settings:show` and `env-settings:diff`; the two share one rule.
+- `diff` still compares the real values before masking, so a sensitive property can be reported as differing without revealing either value.
+- Display only — `toArray()` returns real values, so serialising settings keeps working.
+
 ## Notes
 
 - `env-settings:diff` with no arguments prompts interactively for the class and environments.
-- `env-settings:show` masks properties whose names contain `key`, `secret`, `password`, or `token` — but do not rely on this: those values should not be in a settings class at all.
 - The `environment_map` in `config/env-settings.php` can remap custom `APP_ENV` values to factory methods.
