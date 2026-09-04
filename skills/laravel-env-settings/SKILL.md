@@ -40,6 +40,15 @@ php artisan env-settings:make PaymentSettings --properties="mode:string,currency
 
 Property types: `string`, `int`, `float`, `bool`, `array`. The generated class contains `// TODO: set development value` placeholders — fill them in immediately. The command auto-registers the class in `config/env-settings.php`; if it prints a warning instead, follow its instruction.
 
+Mark properties `#[Sensitive]` as they are generated with `--sensitive` (v1.3+). Every name must also appear in `--properties`; an unknown name fails the command rather than silently marking nothing:
+
+```shell
+php artisan env-settings:make VaultSettings \
+  --properties="endpoint:string,passphrase:string" --sensitive=passphrase
+```
+
+Generated class:
+
 ```php
 namespace App\Settings;
 
@@ -69,6 +78,32 @@ class PaymentSettings extends EnvironmentSettings
     // Override them only when their values genuinely differ.
 }
 ```
+
+### Fixed-value properties (enums)
+
+When a property only ever holds one of a few values, type it as an enum. A typo becomes a parse error, and the valid set is documented by the type:
+
+```php
+enum PaymentMode: string
+{
+    case Live = 'live';
+    case Sandbox = 'sandbox';
+}
+
+// in the settings class
+public function __construct(
+    public PaymentMode $mode,
+) {}
+
+public static function production(): static
+{
+    return new static(mode: PaymentMode::Live);
+}
+```
+
+The enum defines which values are **possible**; the factories choose which one each environment **uses**. Never put per-environment values inside the enum — an enum has no factories, so anything configured there is invisible to `env-settings:show`, `env-settings:diff`, masking and local overrides.
+
+`toArray()` unwraps enums (backed → its value, pure → its case name, including inside arrays), so JSON output keeps working (v1.3.1+). `env-settings:make` takes the type as written (`--properties="mode:PaymentMode"`) but has no default for it and adds no import — replace the `''` placeholders and add the `use` statement.
 
 ## Register
 
@@ -116,7 +151,7 @@ public static function production(): static { ... }
 public static function qualityAssurance(): static { ... }
 ```
 
-Repeatable, and names are matched case-sensitively. `development()` and `production()` are still abstract, so both must exist regardless. Classes without the attribute behave exactly as before.
+Repeatable, and names are matched case-sensitively. `development()` and `production()` are still abstract, so both must exist regardless. Classes without the attribute behave exactly as before. `env-settings:make` has no flag for this — add it by hand.
 
 ## Rules
 
@@ -131,7 +166,7 @@ php artisan env-settings:show                                    # all registere
 php artisan env-settings:diff "App\Settings\PaymentSettings" development production
 ```
 
-Both commands mask properties marked `#[Sensitive]` (v1.1+), falling back to a name heuristic (`key`, `secret`, `password`, `token`). Prefer the attribute — the heuristic both over-matches (`monkey_api_url`) and under-matches (`passphrase`, `credentials`):
+Both commands print `********` for properties marked `#[Sensitive]` (v1.1+). Unmarked **string** properties whose names contain `key`, `secret`, `password`, or `token` are masked too, so older classes stay covered — but that fallback guesses both ways (it hides `monkey_api_url`, and misses `passphrase`, `credentials`, `bearer`), so mark the property when it matters:
 
 ```php
 use HpWebDeveloper\LaravelEnvSettings\Attributes\Sensitive;
@@ -142,6 +177,8 @@ public function __construct(
 ```
 
 Masking affects console output only — `toArray()` still returns real values. It is not a reason to put a secret in a settings class.
+
+Both commands print an enum's value rather than the object (v1.3.1+), and nested settings objects as `[nested: FQCN]`.
 
 ## Advanced
 
